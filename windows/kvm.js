@@ -17,6 +17,7 @@ const K_TYPES = new Set([T.K_MOVE, T.K_DOWN, T.K_UP, T.K_WHEEL, T.K_KEY_DOWN, T.
 const LANE_EVENTS = new Set([T.K_DOWN, T.K_UP, T.K_WHEEL, T.K_KEY_DOWN, T.K_KEY_UP, T.K_GESTURE, T.K_CROSSING_MODIFIERS]);
 // Hold a key to cross (#230) and the emergency return (#178): shared/crossing.js.
 const Crossing = require('../shared/crossing.js');
+const KVM_GAP_LOG_MS = 1500; // while input is shared, a silence longer than this is worth a log line (pings come every second)
 
 class Kvm {
   // opts: link, helper, clip, fileDrop, fileRecv, settings (shared object), save(), onChange()
@@ -780,6 +781,7 @@ class Kvm {
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
+    if (was !== mode) console.log(`[kvm] ${was} -> ${mode}${message ? ': ' + message : ''} (heard from the other side ${Date.now() - (this.link.lastRx || 0)} ms ago)`);
     require('../shared/quiet.js').hold('kvm', mode !== 'home'); // input shared either way: the session pings every second (#143)
     if (this.link.il) this.link.il.active(mode !== 'home');
     if (was === 'driving' && mode !== 'driving') this.lane.idle(); // the helper's lane: no more moves from the tap
@@ -818,10 +820,14 @@ class Kvm {
     clearInterval(this.silence);
     this.silence = null;
     if (mode !== 'home') {
+      let quiet = 0; // the longest silence of a gap still going, for the log
       this.silence = setInterval(() => {
         const c = this.link.current;
         const limit = c && c.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS;
-        if (Date.now() - (this.link.lastRx || 0) > limit) this._linkLost('{Name} stopped answering');
+        const gap = Date.now() - (this.link.lastRx || 0);
+        if (gap > KVM_GAP_LOG_MS) quiet = Math.max(quiet, gap);
+        else if (quiet) { console.log(`[kvm] nothing heard for ${quiet} ms while ${this.mode}, then it came back`); quiet = 0; }
+        if (gap > limit) this._linkLost('{Name} stopped answering');
       }, 250);
     }
     this.onChange();
