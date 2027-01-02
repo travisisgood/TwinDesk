@@ -17,7 +17,7 @@ const LAZY = {
   'linux/mesh/main.js': ['mic'],
   'mac/mesh/main.js': ['mic'],
   // Move windows: its code loads only once a window moves
-  'windows/pcapps.js': ['movewin'],
+  'windows/pcapps.js': ['moved-windows'], // … which loads shared/movewin.js
   'linux/pcapps.js': ['movewin'],
   'mac/appsend.js': ['movewin'],
 };

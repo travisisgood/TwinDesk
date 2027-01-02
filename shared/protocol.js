@@ -43,7 +43,7 @@
 
     // Mouse & keyboard sharing
     KVM_TAKE_TIMEOUT_MS: 1000, // owner goes home if no kvm.accept by then
-    KVM_SILENCE_MS: 2000, // while driving/driven: no message from the peer for this long = link lost
+    KVM_SILENCE_MS: 5000, // while driving/driven: no message from the peer for this long = link lost (under TIMEOUT_MS; 2 s gave the pointer back on short Wi-Fi drops)
     KVM_SILENCE_BLE_MS: 6000, // the same through Bluetooth (a slower, burstier link)
     KVM_MOVE_BLE_MS: 16, // through Bluetooth: cursor moves summed and sent at most this often
     KVM_BLE_BACKLOG: 512, // … and held (still summed) while this many bytes wait for the radio

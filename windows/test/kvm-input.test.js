@@ -82,3 +82,24 @@ test('huge finite zoom finishes promptly and emits a bounded wheel event', { tim
   const wheel = f.injected.find(m => m.ev?.t === P.T.K_WHEEL);
   assert.ok(wheel); assert.ok(Math.abs(wheel.ev.dy) <= 67);
 });
+function driving(t) {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 1_000_000 });
+  const logs = []; t.mock.method(console, 'log', m => logs.push(String(m)));
+  const f = fixture(t); f.kvm.mode = 'home'; f.link = f.kvm.link; f.link.lastRx = Date.now();
+  f.kvm._setMode('driving', '');
+  return { ...f, logs };
+}
+test('a 4 second network gap keeps the pointer on the other computer and is logged', t => {
+  const f = driving(t); t.mock.timers.tick(4000);
+  assert.equal(f.kvm.mode, 'driving');
+  f.link.lastRx = Date.now(); t.mock.timers.tick(250);
+  assert.equal(f.kvm.mode, 'driving');
+  assert.ok(f.logs.some(m => /nothing heard for 4000 ms while driving, then it came back/.test(m)));
+});
+test('a computer that stays silent gives the input back, with the reason in the log', t => {
+  const f = driving(t); t.mock.timers.tick(P.KVM_SILENCE_MS + 500);
+  assert.equal(f.kvm.mode, 'home');
+  assert.equal(f.injected.some(m => m.cmd === 'capture' && m.on === false), true);
+  assert.ok(f.logs.some(m => /driving -> home: \{Name\} stopped answering/.test(m)));
+  assert.ok(P.KVM_SILENCE_MS < P.TIMEOUT_MS);
+});
