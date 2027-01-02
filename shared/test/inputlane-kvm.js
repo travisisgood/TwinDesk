@@ -13,7 +13,7 @@ const P = require('../protocol.js');
 
 const load = Module._load;
 const mock = function (id, ...args) {
-  if (id === 'electron') return {};
+  if (id === 'electron') return { screen: {} };
   if (id === '../shared/kvm-map.js') return { KvmMap: class extends EventEmitter { zones() { return null; } reset() {} sendDisplays() {} toPeer(v) { return v; } } };
   return load.call(this, id, ...args);
 };

@@ -1,7 +1,5 @@
 name: Temporary messenger
 on:
-  push:
-    branches: [temporary-messenger]
   pull_request:
     paths:
       - 'shared/agent-messenger*'

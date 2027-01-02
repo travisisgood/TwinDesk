@@ -20,6 +20,7 @@ function fixture(file, language, system = 'en-US') {
     }
     loadFile(file, options = {}) { this.loaded = { file, ...options }; }
     isDestroyed() { return false; }
+    isFullScreen() { return false; }
     setTitle(value) { this.title = value; }
     setMenu() {}
     getBounds() { return { x: 0, y: 0, width: 800, height: 600 }; }
@@ -31,7 +32,7 @@ function fixture(file, language, system = 'en-US') {
   const display = { workArea: { x: 0, y: 0, width: 1920, height: 1080 }, workAreaSize: { width: 1920, height: 1080 } };
   const electron = {
     app: { on() {}, getLocale: () => system }, BrowserWindow: Window, ipcMain: { on() {} },
-    screen: { on() {}, getPrimaryDisplay: () => display, getDisplayMatching: () => display },
+    screen: { on() {}, getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display },
   };
   const filename = path.join(ROOT, file), localRequire = createRequire(filename), mod = { exports: {} };
   const settings = { ui: { language }, windows: { monitor: {} }, monitor: {}, receive: {}, phone: {} };
@@ -40,6 +41,7 @@ function fixture(file, language, system = 'en-US') {
       if (name === 'electron') return electron;
       if (name === './viewer-keys') return { attachKeys: () => ({ release() {} }) };
       if (name === './dockstub') return {};
+      if (name === './apps') return class {}; // peerapps.js borrows its icon writer; it needs the real electron
       if (name === './scrcpy') return {};
       if (name === './android-keys') return { KeyState: class {}, ANDROID: {} };
       return localRequire(name);
@@ -64,7 +66,7 @@ for (const [preference, system, expected] of [['zh-CN', 'en-US', 'zh-CN'], ['en'
       server: { current: { name: 'Remote {name} $&' } }, link: { snapshot: () => ({ link: {} }) },
       wins: new Map([[1, { win: new f.electron.BrowserWindow() }]]), views: new Map(), list: [], apps: file === 'windows/screen.js' ? null : [],
       bridge: { serial: 'test' }, _dress() {}, _limit() {}, _title: () => 'Remote {name} $&', _popupBounds: () => ({}),
-      _send() {}, _opts: () => ({}), _start: async () => {}, emit() {}, onChange() {},
+      _send() {}, _opts: () => ({}), _start: async () => {}, emit() {}, onChange() {}, virtualDisplayId: () => null,
     });
     owner[method]({ wid: 2, owner: 1, id: 'app', w: 640, h: 480, scale: 1, kind: 'screen', title: 'Remote {name} $&', width: 640, height: 480 });
     const loaded = f.windows.at(-1).loaded;
@@ -141,7 +143,7 @@ for (const file of ['windows/phoneview.js', 'mac/phoneview.js']) {
   const f = fixture('mac/pcview.js', 'zh-CN'), server = new EventEmitter(), messages = [];
   server.current = { name: 'PC {name} $&' };
   const owner = new f.exported.PcView({ server, getSettings: () => f.settings });
-  owner._toWin = (m) => messages.push(m);
+  owner._toWin = (m) => { if (m.t === 'stop') messages.push(m); }; // the toolbar's 'remote' message comes with it
   server.emit(`t:${require('../protocol.js').T.RTC2_STOP}`, {});
   assert.strictEqual(messages[0].why, 'PC {name} $& stopped sharing', 'legacy reason stays compatible');
   assert.strictEqual(messages[0].whyKey, '{name} stopped sharing');
